@@ -43,19 +43,29 @@ Register two apps in Microsoft Entra ID:
 
 Then login profiles:
 
+Interactive setup (default):
+
+```bash
+mog auth
+```
+
+Script-friendly login:
+
 ```bash
 # Consumer (MSA)
 mog auth login \
   --profile personal \
   --audience consumer \
-  --client-id <consumer-client-id>
+  --client-id <consumer-client-id> \
+  --scope-workloads mail,calendar,contacts,tasks,onedrive
 
 # Enterprise delegated
 mog auth login \
   --profile work \
   --audience enterprise \
   --client-id <enterprise-client-id> \
-  --tenant <tenant-id-or-domain>
+  --tenant <tenant-id-or-domain> \
+  --scope-workloads mail,calendar,contacts,tasks,onedrive,groups
 ```
 
 Switch active profile:
@@ -80,6 +90,8 @@ mog onedrive ls --path /
 - Exactly one active profile at a time.
 - Profile-isolated token/cache storage.
 - Enterprise-only app-only mode.
+- Interactive `mog auth` wizard for guided setup.
+- Progressive delegated consent: command execution requests the minimum required scopes.
 
 App-only login example:
 
@@ -90,6 +102,7 @@ mog auth login \
   --mode app-only \
   --client-id <enterprise-client-id> \
   --tenant <tenant-id-or-domain> \
+  --app-only-user user@contoso.com \
   --client-secret-env MOG_CLIENT_SECRET
 ```
 
@@ -122,6 +135,8 @@ Mail:
 mog mail list --query "from:alerts@example.com" --max 50
 mog mail get <message-id>
 mog mail send --to "dev@contoso.com" --subject "Deploy complete" --body "Finished."
+# app-only override target user for this command
+mog mail list --user user@contoso.com --max 20
 ```
 
 Calendar:
@@ -163,6 +178,8 @@ mog onedrive ls --page "https://graph.microsoft.com/v1.0/me/drive/root/children?
 mog onedrive ls --next-token "https://graph.microsoft.com/v1.0/me/drive/root/children?$skiptoken=..."
 mog onedrive put ./report.pdf --path /Reports/report.pdf
 mog onedrive get /Reports/report.pdf --out ./report.pdf
+# app-only profile with explicit target user
+mog onedrive ls --user user@contoso.com --path /
 ```
 
 Pagination resume:
@@ -203,8 +220,9 @@ Secrets and tokens are stored in OS keychain/keyring when available, with secure
 `mogcli` uses least-privilege scopes per command group. Some Graph capabilities differ by account type or auth mode:
 
 - Groups are enterprise/work accounts only.
-- Current `/me`-based commands (`mail`, `calendar`, `contacts`, `tasks`, `onedrive`) are delegated-only and fail fast in app-only mode with guidance to switch to a delegated profile.
-- App-only support is limited to workloads/endpoints that Graph allows, and broader `/me` routing substitutions are planned for a later phase.
+- `mail`, `contacts`, and `onedrive` support app-only mode through `/users/{id}` routing.
+- In app-only mode, set a target user via `--user` or profile default `--app-only-user`.
+- `calendar` and `tasks` remain delegated-only and fail fast in app-only mode with explicit guidance.
 
 `mog` help output includes required scopes for each command.
 
@@ -231,7 +249,7 @@ mog --verbose mail list
 
 Common fixes:
 
-- Re-auth when scopes changed: `mog auth login --profile <name> --force-consent`
+- Re-auth with delegated bootstrap workloads: `mog auth login --profile <name> --scope-workloads mail,calendar,contacts,tasks,onedrive`
 - Switch profile: `mog auth use <profile>`
 - Reset session for a profile: `mog auth logout --profile <name>`
 

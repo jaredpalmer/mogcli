@@ -11,14 +11,17 @@ import (
 	"github.com/jared/mogcli/internal/graph"
 )
 
-var DelegatedScopes = []string{"Mail.Read", "Mail.Send"}
+var listMailScopes = []string{"Mail.Read"}
+var getMailScopes = []string{"Mail.Read"}
+var sendMailScopes = []string{"Mail.Send"}
 
 type Service struct {
-	client *graph.Client
+	client      *graph.Client
+	appOnlyUser string
 }
 
-func New(client *graph.Client) *Service {
-	return &Service{client: client}
+func New(client *graph.Client, appOnlyUser string) *Service {
+	return &Service{client: client, appOnlyUser: strings.TrimSpace(appOnlyUser)}
 }
 
 func (s *Service) List(ctx context.Context, max int, queryText string, page string) ([]map[string]any, string, error) {
@@ -34,7 +37,7 @@ func (s *Service) List(ctx context.Context, max int, queryText string, page stri
 		headers.Set("ConsistencyLevel", "eventual")
 	}
 
-	endpoint := "/me/messages"
+	endpoint := s.messagesEndpoint()
 	if strings.TrimSpace(page) != "" {
 		endpoint = strings.TrimSpace(page)
 		query = nil
@@ -43,7 +46,7 @@ func (s *Service) List(ctx context.Context, max int, queryText string, page stri
 		}
 	}
 
-	_, body, err := s.client.Do(ctx, http.MethodGet, endpoint, query, nil, DelegatedScopes, headers)
+	_, body, err := s.client.Do(ctx, http.MethodGet, endpoint, query, nil, listMailScopes, headers)
 	if err != nil {
 		return nil, "", err
 	}
@@ -59,7 +62,7 @@ func (s *Service) List(ctx context.Context, max int, queryText string, page stri
 
 func (s *Service) Get(ctx context.Context, id string) (map[string]any, error) {
 	var payload map[string]any
-	err := s.client.DoJSON(ctx, http.MethodGet, "/me/messages/"+url.PathEscape(strings.TrimSpace(id)), nil, nil, DelegatedScopes, &payload)
+	err := s.client.DoJSON(ctx, http.MethodGet, s.messagesEndpoint()+"/"+url.PathEscape(strings.TrimSpace(id)), nil, nil, getMailScopes, &payload)
 	return payload, err
 }
 
@@ -87,8 +90,22 @@ func (s *Service) Send(ctx context.Context, to []string, subject string, body st
 		"saveToSentItems": true,
 	}
 
-	_, _, err := s.client.Do(ctx, http.MethodPost, "/me/sendMail", nil, payload, DelegatedScopes, nil)
+	_, _, err := s.client.Do(ctx, http.MethodPost, s.sendMailEndpoint(), nil, payload, sendMailScopes, nil)
 	return err
+}
+
+func (s *Service) messagesEndpoint() string {
+	if s.appOnlyUser != "" {
+		return "/users/" + url.PathEscape(s.appOnlyUser) + "/messages"
+	}
+	return "/me/messages"
+}
+
+func (s *Service) sendMailEndpoint() string {
+	if s.appOnlyUser != "" {
+		return "/users/" + url.PathEscape(s.appOnlyUser) + "/sendMail"
+	}
+	return "/me/sendMail"
 }
 
 func decodeValuePage(body []byte) ([]map[string]any, string, error) {
