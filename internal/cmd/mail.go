@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/jared/mogcli/internal/outfmt"
-	"github.com/jared/mogcli/internal/services/mail"
+	"github.com/jaredpalmer/mogcli/internal/outfmt"
+	"github.com/jaredpalmer/mogcli/internal/services/mail"
 )
 
 type MailCmd struct {

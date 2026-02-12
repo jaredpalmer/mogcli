@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/jared/mogcli/internal/graph"
+	"github.com/jaredpalmer/mogcli/internal/graph"
 )
 
 func TestListUsesPageTokenURLAndSearchHeader(t *testing.T) {

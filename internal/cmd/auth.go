@@ -9,11 +9,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/jared/mogcli/internal/auth"
-	"github.com/jared/mogcli/internal/config"
-	"github.com/jared/mogcli/internal/input"
-	"github.com/jared/mogcli/internal/outfmt"
-	"github.com/jared/mogcli/internal/profile"
+	"github.com/jaredpalmer/mogcli/internal/auth"
+	"github.com/jaredpalmer/mogcli/internal/config"
+	"github.com/jaredpalmer/mogcli/internal/input"
+	"github.com/jaredpalmer/mogcli/internal/outfmt"
+	"github.com/jaredpalmer/mogcli/internal/profile"
 )
 
 type authManager interface {
@@ -138,7 +138,8 @@ func (c *AuthWizardCmd) Run(ctx context.Context) error {
 	}
 
 	printWizardMessage(ctx, renderAuthorityGuide(theme))
-	authority, err := promptOptionalValue(ctx, "Authority override (advanced, optional)", strings.TrimSpace(existing.Authority))
+	authorityDefault := wizardAuthorityDefault(existing, audience, tenant)
+	authority, err := promptOptionalValue(ctx, "Authority override (advanced, optional)", authorityDefault)
 	if err != nil {
 		return err
 	}
@@ -302,8 +303,8 @@ func runAuthLogin(ctx context.Context, params authLoginParams) error {
 		record.AccountID = account.AccountID
 		record.Username = account.Username
 		record.AppOnlyUser = ""
-		if record.TenantID == "" {
-			record.TenantID = account.TenantID
+		if strings.TrimSpace(account.TenantID) != "" {
+			record.TenantID = strings.TrimSpace(account.TenantID)
 		}
 	}
 
@@ -399,6 +400,21 @@ func promptMode(ctx context.Context, defaultMode string) (string, error) {
 			printWizardMessage(ctx, "Mode must be delegated or app-only")
 		}
 	}
+}
+
+func wizardAuthorityDefault(existing config.ProfileRecord, selectedAudience string, selectedTenant string) string {
+	current := strings.TrimSpace(existing.Authority)
+	if current == "" {
+		return ""
+	}
+
+	sameAudience := strings.EqualFold(strings.TrimSpace(existing.Audience), strings.TrimSpace(selectedAudience))
+	sameTenant := strings.EqualFold(strings.TrimSpace(existing.TenantID), strings.TrimSpace(selectedTenant))
+	if sameAudience && sameTenant {
+		return current
+	}
+
+	return defaultAuthority(selectedAudience, selectedTenant, "")
 }
 
 func promptDelegatedWorkloads(ctx context.Context, theme authWizardTheme, defaults []string) ([]string, error) {

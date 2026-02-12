@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jared/mogcli/internal/errfmt"
-	"github.com/jared/mogcli/internal/secrets"
+	"github.com/jaredpalmer/mogcli/internal/errfmt"
+	"github.com/jaredpalmer/mogcli/internal/secrets"
 )
 
 var (
@@ -421,7 +421,7 @@ func (m *Manager) validateCachedDelegatedIdentity(
 		)
 	}
 
-	if expectedTenantID != "" && !strings.EqualFold(strings.TrimSpace(account.TenantID), expectedTenantID) {
+	if expectedTenantID != "" && !tenantIDsMatch(expectedTenantID, account.TenantID) {
 		if purgeErr := m.purgeDelegatedTokenCache(profileName); purgeErr != nil {
 			return purgeErr
 		}
@@ -436,6 +436,73 @@ func (m *Manager) validateCachedDelegatedIdentity(
 	}
 
 	return nil
+}
+
+func tenantIDsMatch(expectedTenantID string, actualTenantID string) bool {
+	expected := strings.TrimSpace(expectedTenantID)
+	actual := strings.TrimSpace(actualTenantID)
+
+	if expected == "" {
+		return true
+	}
+	if strings.EqualFold(expected, actual) {
+		return true
+	}
+	if looksLikeGUID(expected) {
+		return false
+	}
+	if !looksLikeTenantDomain(expected) {
+		return false
+	}
+
+	// Tenant domains are valid profile inputs, but ID tokens expose tenant IDs in the
+	// tid claim. If expected is a domain, we can only require a non-empty tenant claim.
+	return actual != ""
+}
+
+func looksLikeGUID(value string) bool {
+	value = strings.TrimSpace(value)
+	if len(value) != 36 {
+		return false
+	}
+
+	for i := 0; i < len(value); i++ {
+		switch i {
+		case 8, 13, 18, 23:
+			if value[i] != '-' {
+				return false
+			}
+		default:
+			if !isHexByte(value[i]) {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+func isHexByte(value byte) bool {
+	return (value >= '0' && value <= '9') ||
+		(value >= 'a' && value <= 'f') ||
+		(value >= 'A' && value <= 'F')
+}
+
+func looksLikeTenantDomain(value string) bool {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if !strings.Contains(value, ".") || strings.HasPrefix(value, ".") || strings.HasSuffix(value, ".") {
+		return false
+	}
+
+	for i := 0; i < len(value); i++ {
+		ch := value[i]
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '.' {
+			continue
+		}
+		return false
+	}
+
+	return true
 }
 
 func (m *Manager) purgeDelegatedTokenCache(profileName string) error {

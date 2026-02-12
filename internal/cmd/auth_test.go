@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jared/mogcli/internal/auth"
-	"github.com/jared/mogcli/internal/profile"
+	"github.com/jaredpalmer/mogcli/internal/auth"
+	"github.com/jaredpalmer/mogcli/internal/config"
+	"github.com/jaredpalmer/mogcli/internal/profile"
 )
 
 type fakeAuthManager struct {
@@ -149,6 +150,45 @@ func TestAuthLoginDelegatedPersistsWorkloads(t *testing.T) {
 	}
 }
 
+func TestAuthLoginDelegatedStoresResolvedTenantID(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	fake := &fakeAuthManager{
+		delegatedAccount: auth.AccountInfo{
+			AccountID: "account-1",
+			Username:  "user@example.com",
+			TenantID:  "11111111-2222-3333-4444-555555555555",
+		},
+	}
+	oldFactory := newAuthManager
+	newAuthManager = func() authManager { return fake }
+	t.Cleanup(func() {
+		newAuthManager = oldFactory
+	})
+
+	cmd := AuthLoginCmd{
+		Profile:        "work",
+		Audience:       "enterprise",
+		ClientID:       "client-id",
+		Tenant:         "contoso.onmicrosoft.com",
+		Mode:           "delegated",
+		ScopeWorkloads: "mail",
+	}
+
+	if err := cmd.Run(context.Background()); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	active, err := profile.NewStore().Active()
+	if err != nil {
+		t.Fatalf("resolve active profile: %v", err)
+	}
+	if active.TenantID != "11111111-2222-3333-4444-555555555555" {
+		t.Fatalf("expected resolved tenant ID, got %q", active.TenantID)
+	}
+}
+
 func TestAuthLoginAppOnlyPersistsDefaultUser(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -187,4 +227,56 @@ func TestAuthLoginAppOnlyPersistsDefaultUser(t *testing.T) {
 	if fake.appOnlyInput.Secret != "super-secret" {
 		t.Fatalf("unexpected app-only secret value: %q", fake.appOnlyInput.Secret)
 	}
+}
+
+func TestWizardAuthorityDefault(t *testing.T) {
+	t.Parallel()
+
+	t.Run("unchanged profile keeps existing authority", func(t *testing.T) {
+		t.Parallel()
+
+		got := wizardAuthorityDefault(config.ProfileRecord{
+			Audience:  "enterprise",
+			TenantID:  "tenant-a",
+			Authority: "tenant-a",
+		}, "enterprise", "tenant-a")
+		if got != "tenant-a" {
+			t.Fatalf("expected existing authority, got %q", got)
+		}
+	})
+
+	t.Run("audience change resets authority default", func(t *testing.T) {
+		t.Parallel()
+
+		got := wizardAuthorityDefault(config.ProfileRecord{
+			Audience:  "enterprise",
+			TenantID:  "tenant-a",
+			Authority: "tenant-a",
+		}, "consumer", "")
+		if got != "consumers" {
+			t.Fatalf("expected consumers authority, got %q", got)
+		}
+	})
+
+	t.Run("tenant change resets authority default", func(t *testing.T) {
+		t.Parallel()
+
+		got := wizardAuthorityDefault(config.ProfileRecord{
+			Audience:  "enterprise",
+			TenantID:  "tenant-a",
+			Authority: "tenant-a",
+		}, "enterprise", "tenant-b")
+		if got != "tenant-b" {
+			t.Fatalf("expected tenant-b authority, got %q", got)
+		}
+	})
+
+	t.Run("empty existing authority stays empty", func(t *testing.T) {
+		t.Parallel()
+
+		got := wizardAuthorityDefault(config.ProfileRecord{}, "enterprise", "tenant-a")
+		if got != "" {
+			t.Fatalf("expected empty default, got %q", got)
+		}
+	})
 }

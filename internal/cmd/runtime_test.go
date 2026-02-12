@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jared/mogcli/internal/config"
-	"github.com/jared/mogcli/internal/errfmt"
-	"github.com/jared/mogcli/internal/profile"
+	"github.com/jaredpalmer/mogcli/internal/config"
+	"github.com/jaredpalmer/mogcli/internal/errfmt"
+	"github.com/jaredpalmer/mogcli/internal/profile"
 )
 
 func TestValidateCapability(t *testing.T) {

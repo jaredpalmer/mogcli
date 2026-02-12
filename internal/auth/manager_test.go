@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jared/mogcli/internal/errfmt"
+	"github.com/jaredpalmer/mogcli/internal/errfmt"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -209,6 +209,44 @@ func TestAcquireDelegatedTokenPurgesCacheOnTenantMismatch(t *testing.T) {
 	}
 	if _, loadErr := manager.loadToken(profileName); loadErr == nil {
 		t.Fatal("expected cached token to be purged")
+	}
+}
+
+func TestAcquireDelegatedTokenAcceptsTenantDomainExpectation(t *testing.T) {
+	setTempSecretsHome(t)
+
+	now := time.Date(2026, 2, 12, 12, 0, 0, 0, time.UTC)
+	manager := NewManager()
+	manager.now = func() time.Time { return now }
+
+	profileName := "work"
+	if err := manager.saveToken(profileName, TokenCache{
+		AccessToken:  "cached-token",
+		RefreshToken: "refresh-token",
+		Scope:        "Mail.Read",
+		ExpiresAt:    now.Add(1 * time.Hour),
+		IDToken:      idTokenFor(t, "account-1", "11111111-2222-3333-4444-555555555555"),
+	}); err != nil {
+		t.Fatalf("saveToken failed: %v", err)
+	}
+
+	token, err := manager.AcquireDelegatedToken(
+		context.Background(),
+		profileName,
+		"client-id",
+		"organizations",
+		[]string{"Mail.Read"},
+		"account-1",
+		"contoso.onmicrosoft.com",
+	)
+	if err != nil {
+		t.Fatalf("AcquireDelegatedToken failed: %v", err)
+	}
+	if token != "cached-token" {
+		t.Fatalf("expected cached token, got %q", token)
+	}
+	if _, err := manager.loadToken(profileName); err != nil {
+		t.Fatalf("expected cached token to remain, got %v", err)
 	}
 }
 

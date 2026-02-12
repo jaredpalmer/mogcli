@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jared/mogcli/internal/auth"
-	"github.com/jared/mogcli/internal/config"
-	"github.com/jared/mogcli/internal/errfmt"
-	"github.com/jared/mogcli/internal/graph"
-	"github.com/jared/mogcli/internal/profile"
+	"github.com/jaredpalmer/mogcli/internal/auth"
+	"github.com/jaredpalmer/mogcli/internal/config"
+	"github.com/jaredpalmer/mogcli/internal/errfmt"
+	"github.com/jaredpalmer/mogcli/internal/graph"
+	"github.com/jaredpalmer/mogcli/internal/profile"
 )
 
 type runtimeEnv struct {
