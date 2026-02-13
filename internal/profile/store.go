@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/jaredpalmer/mogcli/internal/config"
 )
@@ -34,6 +35,13 @@ func NormalizeName(name string) (string, error) {
 	normalized := strings.TrimSpace(name)
 	if normalized == "" {
 		return "", ErrInvalidName
+	}
+
+	for _, r := range normalized {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_' {
+			continue
+		}
+		return "", fmt.Errorf("%w: invalid character %q", ErrInvalidName, r)
 	}
 
 	return normalized, nil

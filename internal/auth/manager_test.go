@@ -280,3 +280,9 @@ func idTokenFor(t *testing.T, accountID string, tenantID string) string {
 	payload := base64.RawURLEncoding.EncodeToString(payloadBytes)
 	return header + "." + payload + "."
 }
+
+func TestTokenCacheKeyRejectsInvalidProfileName(t *testing.T) {
+	if _, err := tokenCacheKey("../bad-profile"); err == nil {
+		t.Fatal("expected invalid profile name error")
+	}
+}

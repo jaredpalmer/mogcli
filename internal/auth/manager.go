@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jaredpalmer/mogcli/internal/errfmt"
+	"github.com/jaredpalmer/mogcli/internal/profile"
 	"github.com/jaredpalmer/mogcli/internal/secrets"
 )
 
@@ -52,12 +53,20 @@ func (m *Manager) nowUTC() time.Time {
 	return time.Now().UTC()
 }
 
-func tokenCacheKey(profileName string) string {
-	return "mog:cache:" + strings.TrimSpace(profileName)
+func tokenCacheKey(profileName string) (string, error) {
+	normalized, err := profile.NormalizeName(profileName)
+	if err != nil {
+		return "", fmt.Errorf("invalid profile name: %w", err)
+	}
+	return "mog:cache:" + normalized, nil
 }
 
-func appSecretKey(profileName string) string {
-	return "mog:appsecret:" + strings.TrimSpace(profileName)
+func appSecretKey(profileName string) (string, error) {
+	normalized, err := profile.NormalizeName(profileName)
+	if err != nil {
+		return "", fmt.Errorf("invalid profile name: %w", err)
+	}
+	return "mog:appsecret:" + normalized, nil
 }
 
 func graphDefaultScope() string {
@@ -230,11 +239,16 @@ func (m *Manager) LoginAppOnly(ctx context.Context, input AppOnlyLoginInput) err
 		return ErrMissingSecret
 	}
 
-	if err := secrets.SetSecret(appSecretKey(input.ProfileName), []byte(input.Secret)); err != nil {
+	secretKey, err := appSecretKey(input.ProfileName)
+	if err != nil {
+		return err
+	}
+
+	if err := secrets.SetSecret(secretKey, []byte(input.Secret)); err != nil {
 		return fmt.Errorf("store client secret: %w", err)
 	}
 
-	_, err := m.AcquireAppOnlyToken(ctx, input.ProfileName, input.ClientID, input.Authority)
+	_, err = m.AcquireAppOnlyToken(ctx, input.ProfileName, input.ClientID, input.Authority)
 	return err
 }
 
@@ -321,7 +335,12 @@ func (m *Manager) AcquireDelegatedToken(
 }
 
 func (m *Manager) AcquireAppOnlyToken(ctx context.Context, profileName string, clientID string, authority string) (string, error) {
-	secret, err := secrets.GetSecret(appSecretKey(profileName))
+	secretKey, err := appSecretKey(profileName)
+	if err != nil {
+		return "", err
+	}
+
+	secret, err := secrets.GetSecret(secretKey)
 	if err != nil {
 		return "", fmt.Errorf("read client secret: %w", err)
 	}
@@ -369,10 +388,19 @@ func (m *Manager) ReadAccount(profileName string) (AccountInfo, error) {
 }
 
 func (m *Manager) Logout(profileName string) error {
-	if err := secrets.DeleteSecret(tokenCacheKey(profileName)); err != nil {
+	cacheKey, err := tokenCacheKey(profileName)
+	if err != nil {
 		return err
 	}
-	if err := secrets.DeleteSecret(appSecretKey(profileName)); err != nil {
+	if err := secrets.DeleteSecret(cacheKey); err != nil {
+		return err
+	}
+
+	secretKey, err := appSecretKey(profileName)
+	if err != nil {
+		return err
+	}
+	if err := secrets.DeleteSecret(secretKey); err != nil {
 		return err
 	}
 
@@ -506,7 +534,11 @@ func looksLikeTenantDomain(value string) bool {
 }
 
 func (m *Manager) purgeDelegatedTokenCache(profileName string) error {
-	if err := secrets.DeleteSecret(tokenCacheKey(profileName)); err != nil {
+	cacheKey, err := tokenCacheKey(profileName)
+	if err != nil {
+		return err
+	}
+	if err := secrets.DeleteSecret(cacheKey); err != nil {
 		return fmt.Errorf("purge delegated token cache: %w", err)
 	}
 	return nil
@@ -518,7 +550,12 @@ func (m *Manager) saveToken(profileName string, cache TokenCache) error {
 		return fmt.Errorf("encode token cache: %w", err)
 	}
 
-	if err := secrets.SetSecret(tokenCacheKey(profileName), payload); err != nil {
+	cacheKey, err := tokenCacheKey(profileName)
+	if err != nil {
+		return err
+	}
+
+	if err := secrets.SetSecret(cacheKey, payload); err != nil {
 		return fmt.Errorf("store token cache: %w", err)
 	}
 
@@ -526,7 +563,12 @@ func (m *Manager) saveToken(profileName string, cache TokenCache) error {
 }
 
 func (m *Manager) loadToken(profileName string) (TokenCache, error) {
-	payload, err := secrets.GetSecret(tokenCacheKey(profileName))
+	cacheKey, err := tokenCacheKey(profileName)
+	if err != nil {
+		return TokenCache{}, err
+	}
+
+	payload, err := secrets.GetSecret(cacheKey)
 	if err != nil {
 		return TokenCache{}, fmt.Errorf("read token cache: %w", err)
 	}
