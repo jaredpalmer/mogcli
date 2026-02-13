@@ -135,6 +135,7 @@ func (m *Manager) LoginDelegated(ctx context.Context, input DelegatedLoginInput,
 	if err != nil {
 		return AccountInfo{}, err
 	}
+	defer secureZero(body)
 
 	var dcr deviceCodeResponse
 	if err := json.Unmarshal(body, &dcr); err != nil {
@@ -244,7 +245,9 @@ func (m *Manager) LoginAppOnly(ctx context.Context, input AppOnlyLoginInput) err
 		return err
 	}
 
-	if err := secrets.SetSecret(secretKey, []byte(input.Secret)); err != nil {
+	secretBytes := []byte(input.Secret)
+	defer secureZero(secretBytes)
+	if err := secrets.SetSecret(secretKey, secretBytes); err != nil {
 		return fmt.Errorf("store client secret: %w", err)
 	}
 
@@ -295,6 +298,7 @@ func (m *Manager) AcquireDelegatedToken(
 	if err != nil {
 		return "", err
 	}
+	defer secureZero(body)
 	if status != http.StatusOK {
 		var oe oauthErrorResponse
 		_ = json.Unmarshal(body, &oe)
@@ -344,6 +348,7 @@ func (m *Manager) AcquireAppOnlyToken(ctx context.Context, profileName string, c
 	if err != nil {
 		return "", fmt.Errorf("read client secret: %w", err)
 	}
+	defer secureZero(secret)
 	if len(secret) == 0 {
 		return "", ErrMissingSecret
 	}
@@ -358,6 +363,7 @@ func (m *Manager) AcquireAppOnlyToken(ctx context.Context, profileName string, c
 	if err != nil {
 		return "", err
 	}
+	defer secureZero(body)
 
 	if status != http.StatusOK {
 		var oe oauthErrorResponse
@@ -549,6 +555,7 @@ func (m *Manager) saveToken(profileName string, cache TokenCache) error {
 	if err != nil {
 		return fmt.Errorf("encode token cache: %w", err)
 	}
+	defer secureZero(payload)
 
 	cacheKey, err := tokenCacheKey(profileName)
 	if err != nil {
@@ -572,6 +579,7 @@ func (m *Manager) loadToken(profileName string) (TokenCache, error) {
 	if err != nil {
 		return TokenCache{}, fmt.Errorf("read token cache: %w", err)
 	}
+	defer secureZero(payload)
 
 	var cache TokenCache
 	if err := json.Unmarshal(payload, &cache); err != nil {
@@ -665,5 +673,11 @@ func sleepContext(ctx context.Context, delay time.Duration) error {
 		return ctx.Err()
 	case <-t.C:
 		return nil
+	}
+}
+
+func secureZero(value []byte) {
+	for i := range value {
+		value[i] = 0
 	}
 }

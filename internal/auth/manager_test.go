@@ -286,3 +286,14 @@ func TestTokenCacheKeyRejectsInvalidProfileName(t *testing.T) {
 		t.Fatal("expected invalid profile name error")
 	}
 }
+
+func TestSecureZero(t *testing.T) {
+	value := []byte("super-secret")
+	secureZero(value)
+
+	for i, b := range value {
+		if b != 0 {
+			t.Fatalf("expected index %d to be zeroed, got %d", i, b)
+		}
+	}
+}
