@@ -25,11 +25,13 @@ var (
 	ErrMissingSecret       = errors.New("missing client secret")
 )
 
+// Manager coordinates login, token acquisition, and secure token persistence.
 type Manager struct {
 	HTTPClient *http.Client
 	now        func() time.Time
 }
 
+// NewManager returns an auth manager with default HTTP/time providers.
 func NewManager() *Manager {
 	return &Manager{
 		HTTPClient: http.DefaultClient,

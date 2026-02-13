@@ -27,8 +27,10 @@ const (
 	AuthModeAppOnly   = "app_only"
 )
 
+// Store manages profile records persisted in local config.
 type Store struct{}
 
+// NewStore creates a profile store backed by local config.
 func NewStore() *Store { return &Store{} }
 
 func NormalizeName(name string) (string, error) {

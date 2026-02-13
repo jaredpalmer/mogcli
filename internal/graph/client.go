@@ -17,6 +17,7 @@ import (
 
 type TokenProvider func(ctx context.Context, scopes []string) (string, error)
 
+// Client wraps Microsoft Graph HTTP behavior including auth, retry, and paging.
 type Client struct {
 	BaseURL       string
 	HTTPClient    *http.Client
@@ -27,6 +28,7 @@ type Client struct {
 	Breaker       *CircuitBreaker
 }
 
+// NewClient builds a Graph client with conservative retry and breaker defaults.
 func NewClient(tokenProvider TokenProvider) *Client {
 	return &Client{
 		BaseURL:       "https://graph.microsoft.com/v1.0",
