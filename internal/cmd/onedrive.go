@@ -77,23 +77,14 @@ func (c *OneDriveGetCmd) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
-	outPath := strings.TrimSpace(c.Out)
-	if outPath == "" {
-		outPath = filepath.Base(strings.TrimSpace(c.Path))
-		if outPath == "." || outPath == "/" || outPath == "" {
-			dir, dirErr := config.OneDriveDownloadsDir()
-			if dirErr != nil {
-				return dirErr
-			}
-			outPath = filepath.Join(dir, "download.bin")
-		}
-	}
-
-	expanded, err := config.ExpandPath(outPath)
+	expanded, err := resolveOneDriveOutPath(c.Path, c.Out)
 	if err != nil {
 		return err
 	}
+	if expanded == "" {
+		return usage("output path is required")
+	}
+
 	if err := os.MkdirAll(filepath.Dir(expanded), 0o755); err != nil {
 		return fmt.Errorf("create output directory: %w", err)
 	}
@@ -125,12 +116,15 @@ func (c *OneDrivePutCmd) Run(ctx context.Context) error {
 		return err
 	}
 
-	localPath, err := config.ExpandPath(strings.TrimSpace(c.LocalPath))
+	localPath, err := resolveOneDrivePutLocalPath(c.LocalPath)
 	if err != nil {
 		return err
 	}
+	if localPath == "" {
+		return usage("local file path is required")
+	}
 
-	content, err := os.ReadFile(localPath) //nolint:gosec // user-provided file path
+	content, err := os.ReadFile(localPath)
 	if err != nil {
 		return fmt.Errorf("read local file: %w", err)
 	}
@@ -210,4 +204,36 @@ func (c *OneDriveRmCmd) Run(ctx context.Context) error {
 
 	fmt.Fprintf(os.Stdout, "Deleted %s\n", c.Path)
 	return nil
+}
+
+func resolveOneDrivePutLocalPath(raw string) (string, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("resolve current directory: %w", err)
+	}
+	return config.SafeExpandPath(cwd, strings.TrimSpace(raw))
+}
+
+func resolveOneDriveOutPath(remotePath string, outArg string) (string, error) {
+	outPath := strings.TrimSpace(outArg)
+	if outPath == "" {
+		downloadDir, err := config.EnsureOneDriveDownloadsDir()
+		if err != nil {
+			return "", err
+		}
+
+		fileName := filepath.Base(strings.TrimSpace(remotePath))
+		if fileName == "." || fileName == "/" || fileName == "" {
+			fileName = "download.bin"
+		}
+
+		return config.SafeExpandPath(downloadDir, fileName)
+	}
+
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("resolve current directory: %w", err)
+	}
+
+	return config.SafeExpandPath(cwd, outPath)
 }
