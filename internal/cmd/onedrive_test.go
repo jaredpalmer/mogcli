@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,5 +62,45 @@ func TestResolveOneDriveOutPathRejectsTraversal(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "path escapes base directory") {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestDescribeOneDriveDeleteActionIncludesMetadata(t *testing.T) {
+	t.Parallel()
+
+	action := describeOneDriveDeleteAction("/Reports", map[string]any{
+		"folder":               map[string]any{},
+		"size":                 float64(2048),
+		"lastModifiedDateTime": "2026-02-13T12:00:00Z",
+	})
+	if !strings.Contains(action, "folder") {
+		t.Fatalf("expected folder detail, got %q", action)
+	}
+	if !strings.Contains(action, "recursive") {
+		t.Fatalf("expected recursive warning, got %q", action)
+	}
+	if !strings.Contains(action, "2048 bytes") {
+		t.Fatalf("expected size detail, got %q", action)
+	}
+	if !strings.Contains(action, "modified 2026-02-13T12:00:00Z") {
+		t.Fatalf("expected modified timestamp, got %q", action)
+	}
+}
+
+func TestCopyWithProgressCopiesPayload(t *testing.T) {
+	t.Parallel()
+
+	payload := "hello world"
+	var dst bytes.Buffer
+
+	n, err := copyWithProgress(context.Background(), &dst, strings.NewReader(payload), int64(len(payload)), "Writing")
+	if err != nil {
+		t.Fatalf("copyWithProgress failed: %v", err)
+	}
+	if n != int64(len(payload)) {
+		t.Fatalf("unexpected byte count: got %d want %d", n, len(payload))
+	}
+	if dst.String() != payload {
+		t.Fatalf("unexpected copied payload: got %q want %q", dst.String(), payload)
 	}
 }
