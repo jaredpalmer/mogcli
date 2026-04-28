@@ -38,6 +38,8 @@ type CLI struct {
 	Groups     GroupsCmd             `cmd:"" help:"Manage Microsoft 365 Groups (enterprise only)"`
 	Tasks      TasksCmd              `cmd:"" help:"Manage Microsoft To Do tasks"`
 	OneDrive   OneDriveCmd           `cmd:"" name:"onedrive" help:"Manage OneDrive files and folders"`
+	SharePoint SharePointCmd         `cmd:"" help:"Manage SharePoint sites and files"`
+	TUI        TUICmd                `cmd:"" name:"tui" help:"Launch interactive TUI"`
 	Config     ConfigCmd             `cmd:"" help:"View and manage configuration"`
 	VersionCmd VersionCmd            `cmd:"" name:"version" help:"Print version"`
 	Completion CompletionCmd         `cmd:"" help:"Generate shell completion scripts"`
@@ -176,7 +178,7 @@ func newParser(description string) (*kong.Kong, *CLI, error) {
 }
 
 func baseDescription() string {
-	return "Microsoft Graph CLI for Outlook Mail/Calendar/Contacts/Groups/Tasks/OneDrive"
+	return "Microsoft Graph CLI for Outlook Mail/Calendar/Contacts/Groups/Tasks/OneDrive/SharePoint"
 }
 
 func helpDescription() string {

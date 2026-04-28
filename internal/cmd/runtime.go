@@ -44,11 +44,17 @@ const (
 	capTasksUpdate    runtimeCapability = "tasks.update"
 	capTasksComplete  runtimeCapability = "tasks.complete"
 	capTasksDelete    runtimeCapability = "tasks.delete"
-	capOneDriveLS     runtimeCapability = "onedrive.ls"
-	capOneDriveGet    runtimeCapability = "onedrive.get"
-	capOneDrivePut    runtimeCapability = "onedrive.put"
-	capOneDriveMkdir  runtimeCapability = "onedrive.mkdir"
-	capOneDriveRM     runtimeCapability = "onedrive.rm"
+	capOneDriveLS           runtimeCapability = "onedrive.ls"
+	capOneDriveGet          runtimeCapability = "onedrive.get"
+	capOneDrivePut          runtimeCapability = "onedrive.put"
+	capOneDriveMkdir        runtimeCapability = "onedrive.mkdir"
+	capOneDriveRM           runtimeCapability = "onedrive.rm"
+	capSharePointSitesList  runtimeCapability = "sharepoint.sites.list"
+	capSharePointSitesGet   runtimeCapability = "sharepoint.sites.get"
+	capSharePointListsList  runtimeCapability = "sharepoint.lists.list"
+	capSharePointListsGet   runtimeCapability = "sharepoint.lists.get"
+	capSharePointDriveList  runtimeCapability = "sharepoint.drive.list"
+	capSharePointDriveGet   runtimeCapability = "sharepoint.drive.get"
 )
 
 const (
@@ -89,11 +95,17 @@ var capabilityRules = map[runtimeCapability]capabilityRule{
 	capTasksUpdate:    delegatedOnlyRule(tasksAppOnlyMessage),
 	capTasksComplete:  delegatedOnlyRule(tasksAppOnlyMessage),
 	capTasksDelete:    delegatedOnlyRule(tasksAppOnlyMessage),
-	capOneDriveLS:     delegatedOrAppOnlyRule(),
-	capOneDriveGet:    delegatedOrAppOnlyRule(),
-	capOneDrivePut:    delegatedOrAppOnlyRule(),
-	capOneDriveMkdir:  delegatedOrAppOnlyRule(),
-	capOneDriveRM:     delegatedOrAppOnlyRule(),
+	capOneDriveLS:           delegatedOrAppOnlyRule(),
+	capOneDriveGet:          delegatedOrAppOnlyRule(),
+	capOneDrivePut:          delegatedOrAppOnlyRule(),
+	capOneDriveMkdir:        delegatedOrAppOnlyRule(),
+	capOneDriveRM:           delegatedOrAppOnlyRule(),
+	capSharePointSitesList:  delegatedOrAppOnlyRule(),
+	capSharePointSitesGet:   delegatedOrAppOnlyRule(),
+	capSharePointListsList:  delegatedOrAppOnlyRule(),
+	capSharePointListsGet:   delegatedOrAppOnlyRule(),
+	capSharePointDriveList:  delegatedOrAppOnlyRule(),
+	capSharePointDriveGet:   delegatedOrAppOnlyRule(),
 }
 
 func delegatedOnlyRule(message string) capabilityRule {

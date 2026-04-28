@@ -14,6 +14,7 @@ var delegatedScopeWorkloadOrder = []string{
 	"tasks",
 	"onedrive",
 	"groups",
+	"sharepoint",
 }
 
 var delegatedScopeWorkloadMap = map[string][]string{
@@ -41,6 +42,10 @@ var delegatedScopeWorkloadMap = map[string][]string{
 		"Group.Read.All",
 		"GroupMember.Read.All",
 	},
+	"sharepoint": {
+		"Sites.Read.All",
+		"Files.Read.All",
+	},
 }
 
 var AllDelegatedWorkloadScopes = []string{
@@ -56,4 +61,6 @@ var AllDelegatedWorkloadScopes = []string{
 	"Files.ReadWrite",
 	"Group.Read.All",
 	"GroupMember.Read.All",
+	"Sites.Read.All",
+	"Files.Read.All",
 }
