@@ -2,7 +2,7 @@
 
 Unofficial agent-friendly Microsoft 365 CLI
 
-`mogcli` is a Microsoft Graph CLI for personal Microsoft accounts (MSA) and enterprise Microsoft Entra ID accounts. It provides scriptable commands for Mail, Calendar, Contacts, Groups, Tasks, and OneDrive.
+`mogcli` is a Microsoft Graph CLI for personal Microsoft accounts (MSA) and enterprise Microsoft Entra ID accounts. It provides scriptable commands for Mail, Calendar, Contacts, Groups, Teams, Tasks, and OneDrive.
 
 ## What mogcli supports
 
@@ -12,7 +12,7 @@ Unofficial agent-friendly Microsoft 365 CLI
 - Stable scripting output modes: `--json` and `--plain`.
 - Interactive delegated wizard (`mog auth`), advanced app-only wizard (`mog auth app`), settings editor (`mog auth update`), and non-interactive login (`mog auth login`).
 - Per-command scope requests in delegated mode (progressive consent).
-- `--dry-run` previews for write operations in Mail, Calendar, and OneDrive.
+- `--dry-run` previews for write operations in Mail, Calendar, Teams, and OneDrive.
 
 ### Workload support matrix
 
@@ -22,6 +22,7 @@ Unofficial agent-friendly Microsoft 365 CLI
 | Calendar | Yes | No |
 | Contacts | Yes | Yes (enterprise, requires target user) |
 | Groups | Enterprise only | Enterprise only |
+| Teams | Enterprise delegated only | No |
 | Tasks (Microsoft To Do) | Yes | No |
 | OneDrive | Yes | Yes (enterprise, requires target user) |
 
@@ -30,6 +31,7 @@ Notes:
 - App-only mode is enterprise-only.
 - Calendar and tasks are intentionally blocked in app-only mode.
 - Groups are intentionally blocked for consumer profiles.
+- Teams commands are intentionally delegated-only because channel and chat message sends act on behalf of the signed-in user.
 
 ## Install
 
@@ -112,7 +114,7 @@ mog auth login \
   --audience enterprise \
   --client-id <enterprise-client-id> \
   --tenant <tenant-id-or-domain> \
-  --scope-workloads mail,calendar,contacts,tasks,onedrive,groups
+  --scope-workloads mail,calendar,contacts,tasks,onedrive,groups,teams
 ```
 
 ### 3) Scripted app-only login (enterprise)
@@ -158,10 +160,11 @@ The update flow shows current settings, lets you choose one field at a time to e
 - `mog auth`
 - `mog auth app`
 - `mog auth login|update|logout|accounts|use|whoami`
-- `mog mail list|get|send`
+- `mog mail folders|list|get|send`
 - `mog calendar list|get|create|update|delete`
 - `mog contacts list|get|create|update|delete`
 - `mog groups list|get|members`
+- `mog teams list|channels|channel-send|chats|chat-members|chat-send|dm-send`
 - `mog tasks lists|list|get|create|update|complete|delete`
 - `mog onedrive ls|get|put|mkdir|rm`
 - `mog config get|keys|set|unset|list|path`
@@ -172,12 +175,22 @@ The update flow shows current settings, lets you choose one field at a time to e
 Mail:
 
 ```bash
+mog mail folders --max 50
+mog mail folders --include-hidden --json
 mog mail list --max 50 --query "from:alerts@example.com"
+mog mail list --folder inbox --max 50
+mog mail list --folder <folder-id> --max 50
 mog mail get <message-id>
 mog mail send --to dev@contoso.com --subject "Deploy complete" --body "Finished."
 mog mail send --to dev@contoso.com --subject "Re: Deploy complete" --quote <message-id>
 mog mail send --to dev@contoso.com --subject "Deploy complete" --body "Finished." --dry-run
 ```
+
+`mog mail folders` lists top-level folders and their IDs, parent IDs, child counts, total item counts, and unread counts. Hidden folders are excluded by default; pass `--include-hidden` to request them explicitly.
+
+Without `--folder`, `mog mail list` preserves the mailbox-wide `/messages` behavior. Pass a Graph folder ID or well-known folder name such as `inbox` to use the folder-scoped messages endpoint. Message list responses include routing, conversation, recipient, timestamp, status, importance, flag, category, classification, attachment-presence, and web-link metadata, but never request message bodies or attachments. Mail folder/list/get reads request Outlook immutable IDs with `Prefer: IdType="ImmutableId"`.
+
+When the action guard is configured, folder discovery must be enabled explicitly as `mail.folders`; enabling `mail.list` does not authorize it.
 
 Calendar:
 
@@ -215,6 +228,21 @@ mog groups list --max 100
 mog groups members <group-id> --max 100
 ```
 
+Teams:
+
+```bash
+mog teams list --max 100
+mog teams channels --team <team-id> --max 100
+mog teams channel-send --team <team-id> --channel <channel-id> --body "Deploy complete" --dry-run
+mog teams chats --max 50
+mog teams chat-members --chat <chat-id> --max 50
+mog teams chat-send --chat <chat-id> --body "Deploy complete" --dry-run
+mog teams chat-send --chat <chat-id> --body "Standup is ready" --mention "Jane Doe:<aad-object-id>" --dry-run
+mog teams dm-send --to user@contoso.com --body "Deploy complete" --dry-run
+```
+
+For chat mentions, repeat `--mention "Display Name:<aad-object-id>"` for each Teams @mention. `chat-send` builds the Microsoft Graph HTML `<at>` tags and top-level `mentions` array; plain text bodies are escaped before mention tags are appended.
+
 Tasks:
 
 ```bash
@@ -240,7 +268,9 @@ If `mog onedrive get` is run without `--out`, files are saved under the local `o
 App-only target user override (mail/contacts/onedrive):
 
 ```bash
+mog mail folders --user user@contoso.com --max 20
 mog mail list --user user@contoso.com --max 20
+mog mail list --user user@contoso.com --folder inbox --max 20
 mog onedrive ls --user user@contoso.com --path /
 ```
 
@@ -254,6 +284,8 @@ mog groups list --page "<next-token-url>"
 ```
 
 `--next-token` is also accepted as an alias for pagination resume flags where supported.
+
+Mail list and folder commands return one Microsoft Graph page per invocation. `--max` sets `$top` only for the initial request; Graph can return fewer items and still provide a `next` URL. Pass that opaque URL back with `--page` to continue. A resumed request uses the endpoint, filters, hidden-folder mode, and page sizing encoded by Graph in that URL instead of reapplying initial request selectors. The presence of fewer than `--max` results never implies complete coverage.
 
 Output modes:
 
@@ -308,7 +340,7 @@ mog auth use <profile>
 Refresh delegated login:
 
 ```bash
-mog auth login --profile <profile> --audience enterprise --client-id <id> --scope-workloads mail,calendar,contacts,tasks,onedrive
+mog auth login --profile <profile> --audience enterprise --client-id <id> --scope-workloads mail,calendar,contacts,tasks,onedrive,teams
 ```
 
 Logout and reset profile auth state:
